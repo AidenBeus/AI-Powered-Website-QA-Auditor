@@ -1,4 +1,5 @@
 import styles from "./page.module.css";
+import { AuditRequestForm } from "@/components/audit-request-form";
 
 export default function Home() {
   return (
@@ -12,11 +13,12 @@ export default function Home() {
             mobile-view issues—with recommendations tied to real test evidence.
           </p>
         </section>
+        <AuditRequestForm />
         <section className={styles.status} aria-label="Project status">
           <span className={styles.statusDot} aria-hidden="true" />
           <div>
             <h2>Foundation ready</h2>
-            <p>URL validation and secure scan requests are the next milestone.</p>
+            <p>URL validation is ready; deterministic browser scans are next.</p>
           </div>
         </section>
       </main>
