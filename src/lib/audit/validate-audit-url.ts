@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 export type AuditUrlValidationResult =
   | { ok: true; normalizedUrl: string }
   | { ok: false; code: AuditUrlErrorCode; message: string };
@@ -70,14 +72,24 @@ function validationError(
   return { ok: false, code, message };
 }
 
-function isBlockedHost(hostname: string): boolean {
+export function isBlockedHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
 
   if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) {
     return true;
   }
 
-  return isBlockedIpv4(host) || isBlockedIpv6(host);
+  const ipVersion = isIP(host);
+
+  if (ipVersion === 4) {
+    return isBlockedIpv4(host);
+  }
+
+  if (ipVersion === 6) {
+    return isBlockedIpv6(host);
+  }
+
+  return false;
 }
 
 function isBlockedIpv4(host: string): boolean {
@@ -113,15 +125,71 @@ function isBlockedIpv4(host: string): boolean {
 }
 
 function isBlockedIpv6(host: string): boolean {
+  const segments = parseIpv6(host);
+
+  if (segments === null) {
+    return true;
+  }
+
+  const isIpv4Compatible = segments.slice(0, 6).every((segment) => segment === 0);
+  const isIpv4Mapped =
+    segments.slice(0, 5).every((segment) => segment === 0) && segments[5] === 0xffff;
+
+  if (isIpv4Compatible || isIpv4Mapped) {
+    return isBlockedIpv4(ipv4FromSegments(segments[6], segments[7]));
+  }
+
   return (
-    host === "::" ||
-    host === "::1" ||
-    host.startsWith("fc") ||
-    host.startsWith("fd") ||
-    host.startsWith("fe8") ||
-    host.startsWith("fe9") ||
-    host.startsWith("fea") ||
-    host.startsWith("feb") ||
-    host.startsWith("::ffff:127.")
+    segments.every((segment) => segment === 0) ||
+    (segments.slice(0, 7).every((segment) => segment === 0) && segments[7] === 1) ||
+    (segments[0] & 0xfe00) === 0xfc00 ||
+    (segments[0] & 0xffc0) === 0xfe80 ||
+    (segments[0] & 0xff00) === 0xff00
   );
+}
+
+function parseIpv6(host: string): number[] | null {
+  const [head, tail, ...extraParts] = host.split("::");
+
+  if (extraParts.length > 0) {
+    return null;
+  }
+
+  const headParts = head ? head.split(":") : [];
+  const tailParts = tail ? tail.split(":") : [];
+  const expandedTailParts = expandIpv4Tail(tailParts) ?? expandIpv4Tail(headParts);
+
+  if (expandedTailParts === null) {
+    return null;
+  }
+
+  const usesCompressedNotation = host.includes("::");
+  const parts = usesCompressedNotation
+    ? [...headParts, ...Array(8 - headParts.length - expandedTailParts.length).fill("0"), ...expandedTailParts]
+    : expandedTailParts;
+
+  if (parts.length !== 8 || parts.some((part) => !/^[0-9a-f]{1,4}$/i.test(part))) {
+    return null;
+  }
+
+  return parts.map((part) => Number.parseInt(part, 16));
+}
+
+function expandIpv4Tail(parts: string[]): string[] | null {
+  const lastPart = parts.at(-1);
+
+  if (!lastPart?.includes(".")) {
+    return parts;
+  }
+
+  if (!isIP(lastPart) || isIP(lastPart) !== 4) {
+    return null;
+  }
+
+  const [first, second, third, fourth] = lastPart.split(".").map(Number);
+  return [...parts.slice(0, -1), ((first << 8) + second).toString(16), ((third << 8) + fourth).toString(16)];
+}
+
+function ipv4FromSegments(high: number, low: number): string {
+  return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
 }

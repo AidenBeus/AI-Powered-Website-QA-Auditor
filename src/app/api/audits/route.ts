@@ -1,3 +1,5 @@
+import { ScanCapacityError, runWithScanCapacity } from "@/lib/audit/scan-capacity";
+import { ScanTimeoutError, scanWebsite, UnsafeAuditTargetError } from "@/lib/audit/scan-website";
 import { validateAuditUrl } from "@/lib/audit/validate-audit-url";
 
 type AuditRequestBody = {
@@ -30,12 +32,60 @@ export async function POST(request: Request) {
     );
   }
 
-  return Response.json(
-    {
-      status: "validated",
-      targetUrl: validation.normalizedUrl,
-      message: "URL accepted. Scanning will be added in the next milestone.",
-    },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  try {
+    const result = await runWithScanCapacity(() =>
+      scanWebsite(validation.normalizedUrl),
+    );
+
+    return Response.json(
+      { status: "completed", result },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    if (error instanceof ScanCapacityError) {
+      return Response.json(
+        {
+          error: {
+            code: "SCANNER_BUSY",
+            message: "The scanner is busy. Please try again in a moment.",
+          },
+        },
+        { status: 429, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    if (error instanceof UnsafeAuditTargetError) {
+      return Response.json(
+        {
+          error: {
+            code: "URL_HOST_NOT_ALLOWED",
+            message: "The website must resolve only to public network addresses.",
+          },
+        },
+        { status: 400, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    if (error instanceof ScanTimeoutError) {
+      return Response.json(
+        {
+          error: {
+            code: "SCAN_TIMEOUT",
+            message: "The website scan exceeded its 30-second limit.",
+          },
+        },
+        { status: 504, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    return Response.json(
+      {
+        error: {
+          code: "SCAN_FAILED",
+          message: "The website scan could not be completed. Please try again.",
+        },
+      },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
 }
