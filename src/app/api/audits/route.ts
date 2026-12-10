@@ -1,6 +1,7 @@
 import { ScanCapacityError, runWithScanCapacity } from "@/lib/audit/scan-capacity";
 import { ScanTimeoutError, scanWebsite, UnsafeAuditTargetError } from "@/lib/audit/scan-website";
 import { validateAuditUrl } from "@/lib/audit/validate-audit-url";
+import { analyzeAuditWithGemini } from "@/lib/ai/gemini-audit-analysis";
 
 type AuditRequestBody = {
   url?: unknown;
@@ -37,8 +38,16 @@ export async function POST(request: Request) {
       scanWebsite(validation.normalizedUrl),
     );
 
+    let aiAnalysis;
+    let aiAnalysisError: string | undefined;
+    try {
+      aiAnalysis = await analyzeAuditWithGemini(result);
+    } catch {
+      aiAnalysisError = "AI explanations are unavailable, but the deterministic scan results are still shown.";
+    }
+
     return Response.json(
-      { status: "completed", result },
+      { status: "completed", result, aiAnalysis, aiAnalysisError },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
