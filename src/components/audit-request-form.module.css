@@ -97,6 +97,12 @@
   gap: 16px;
 }
 
+.resultsActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .resultsHeader h2 {
   color: #203247;
   font-size: 1.1rem;
@@ -106,6 +112,27 @@
 .summary dt {
   color: #607386;
   font-size: 0.8rem;
+}
+
+.downloadButton {
+  padding: 7px 10px;
+  border: 1px solid #1768ac;
+  border-radius: 7px;
+  color: #1768ac;
+  background: #ffffff;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.downloadButton:hover {
+  background: #edf6fc;
+}
+
+.downloadButton:focus-visible {
+  outline: 3px solid #b9dbf8;
+  outline-offset: 2px;
 }
 
 .summary {
@@ -130,6 +157,53 @@
   line-height: 1.5;
 }
 
+.scoreCard {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  padding: 16px;
+  border: 1px solid #b8d5c4;
+  border-radius: 8px;
+  background: #f4fbf6;
+  color: #203247;
+}
+
+.scoreCard h3 {
+  font-size: 1rem;
+}
+
+.scoreCard p,
+.deductionDetails {
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.scoreValue {
+  align-self: center;
+  color: #17623a;
+  font-size: 2rem;
+}
+
+.scoreValue span {
+  font-size: 0.9rem;
+}
+
+.deductionDetails {
+  grid-column: 1 / -1;
+}
+
+.deductionDetails summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.deductionDetails ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+  padding-left: 18px;
+}
+
 .findings {
   display: grid;
   gap: 10px;
@@ -146,6 +220,38 @@
   color: #4e2424;
   font-size: 0.875rem;
   line-height: 1.45;
+}
+
+.findingHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge,
+.category {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.severityerror {
+  color: #8f1d1d;
+  background: #f9dada;
+}
+
+.severitywarning {
+  color: #7a4b00;
+  background: #fff0bd;
+}
+
+.category {
+  color: #35546f;
+  background: #e6eff7;
 }
 
 .findings code {
@@ -197,5 +303,19 @@
 @media (max-width: 600px) {
   .controls {
     flex-direction: column;
+  }
+
+  .resultsHeader,
+  .resultsActions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .scoreCard {
+    grid-template-columns: 1fr;
+  }
+
+  .scoreValue {
+    justify-self: start;
   }
 }

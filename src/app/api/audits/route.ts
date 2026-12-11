@@ -1,4 +1,5 @@
 import { ScanCapacityError, runWithScanCapacity } from "@/lib/audit/scan-capacity";
+import { calculateQualityScore } from "@/lib/audit/calculate-quality-score";
 import { ScanTimeoutError, scanWebsite, UnsafeAuditTargetError } from "@/lib/audit/scan-website";
 import { validateAuditUrl } from "@/lib/audit/validate-audit-url";
 import { analyzeAuditWithGemini } from "@/lib/ai/gemini-audit-analysis";
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
     const result = await runWithScanCapacity(() =>
       scanWebsite(validation.normalizedUrl),
     );
+    const qualityScore = calculateQualityScore(result.findings);
 
     let aiAnalysis;
     let aiAnalysisError: string | undefined;
@@ -47,7 +49,7 @@ export async function POST(request: Request) {
     }
 
     return Response.json(
-      { status: "completed", result, aiAnalysis, aiAnalysisError },
+      { status: "completed", result, qualityScore, aiAnalysis, aiAnalysisError },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {

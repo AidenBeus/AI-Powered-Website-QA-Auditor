@@ -3,11 +3,14 @@
 import { FormEvent, useState } from "react";
 import type { AuditScanResult } from "@/lib/audit/types";
 import type { AuditAiAnalysis } from "@/lib/ai/analysis-contract";
+import type { AuditQualityScore } from "@/lib/audit/calculate-quality-score";
+import { buildAuditReportHtml } from "@/lib/report/build-audit-report";
 import styles from "./audit-request-form.module.css";
 
 type ApiResponse = {
   status?: "completed";
   result?: AuditScanResult;
+  qualityScore?: AuditQualityScore;
   aiAnalysis?: AuditAiAnalysis;
   aiAnalysisError?: string;
   error?: { message?: string };
@@ -19,6 +22,7 @@ export function AuditRequestForm() {
   const [isError, setIsError] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [result, setResult] = useState<AuditScanResult | null>(null);
+  const [qualityScore, setQualityScore] = useState<AuditQualityScore | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<AuditAiAnalysis | null>(null);
   const [aiAnalysisError, setAiAnalysisError] = useState<string | null>(null);
 
@@ -27,6 +31,7 @@ export function AuditRequestForm() {
     setIsSubmitting(true);
     setMessage(null);
     setResult(null);
+    setQualityScore(null);
     setAiAnalysis(null);
     setAiAnalysisError(null);
 
@@ -46,6 +51,7 @@ export function AuditRequestForm() {
 
       setIsError(false);
       setResult(result.result ?? null);
+      setQualityScore(result.qualityScore ?? null);
       setAiAnalysis(result.aiAnalysis ?? null);
       setAiAnalysisError(result.aiAnalysisError ?? null);
       setMessage("Scan complete.");
@@ -92,25 +98,50 @@ export function AuditRequestForm() {
           {message}
         </p>
       ) : null}
-      {result ? <AuditResults result={result} aiAnalysis={aiAnalysis} aiAnalysisError={aiAnalysisError} /> : null}
+      {result ? <AuditResults result={result} qualityScore={qualityScore} aiAnalysis={aiAnalysis} aiAnalysisError={aiAnalysisError} /> : null}
     </form>
   );
 }
 
 function AuditResults({
   result,
+  qualityScore,
   aiAnalysis,
   aiAnalysisError,
 }: {
   result: AuditScanResult;
+  qualityScore: AuditQualityScore | null;
   aiAnalysis: AuditAiAnalysis | null;
   aiAnalysisError: string | null;
 }) {
+  function downloadReport() {
+    if (!qualityScore) {
+      return;
+    }
+
+    const report = buildAuditReportHtml({
+      generatedAt: new Date().toLocaleString(),
+      result,
+      qualityScore,
+      aiAnalysis,
+      aiAnalysisError,
+    });
+    const downloadUrl = URL.createObjectURL(new Blob([report], { type: "text/html;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = downloadUrl;
+    link.download = "website-qa-audit-report.html";
+    link.click();
+    URL.revokeObjectURL(downloadUrl);
+  }
+
   return (
     <section className={styles.results} aria-labelledby="scan-results-title">
       <div className={styles.resultsHeader}>
         <h2 id="scan-results-title">Scan results</h2>
-        <p>{result.durationMs} ms</p>
+        <div className={styles.resultsActions}>
+          <p>{result.durationMs} ms</p>
+          {qualityScore ? <button className={styles.downloadButton} type="button" onClick={downloadReport}>Download report</button> : null}
+        </div>
       </div>
       <dl className={styles.summary}>
         <div>
@@ -134,6 +165,7 @@ function AuditResults({
           </dd>
         </div>
       </dl>
+      {qualityScore ? <QualityScore score={qualityScore} /> : null}
       {result.findings.length === 0 ? (
         <p className={styles.noFindings}>
           No page, image, link, accessibility, or mobile-viewport findings were found within this limited scan.
@@ -142,7 +174,13 @@ function AuditResults({
         <ul className={styles.findings}>
           {result.findings.map((finding) => (
             <li key={finding.id}>
-              <strong>{finding.title}</strong>
+              <div className={styles.findingHeader}>
+                <strong>{finding.title}</strong>
+                <span className={`${styles.badge} ${styles[`severity${finding.severity}`]}`}>
+                  {finding.severity}
+                </span>
+                <span className={styles.category}>{finding.category}</span>
+              </div>
               <span>{finding.evidence}</span>
               {finding.selector ? <code>{finding.selector}</code> : null}
               <code>{finding.affectedUrl}</code>
@@ -172,6 +210,32 @@ function AuditResults({
       <p className={styles.disclaimer}>
         Automated accessibility checks do not replace manual accessibility testing.
       </p>
+    </section>
+  );
+}
+
+function QualityScore({ score }: { score: AuditQualityScore }) {
+  return (
+    <section className={styles.scoreCard} aria-labelledby="quality-score-title">
+      <div>
+        <h3 id="quality-score-title">Quality score</h3>
+        <p>Based only on this limited automated scan, not AI guidance.</p>
+      </div>
+      <strong className={styles.scoreValue}>{score.score}<span>/100</span></strong>
+      {score.deductions.length > 0 ? (
+        <details className={styles.deductionDetails}>
+          <summary>Why points were deducted ({score.totalDeductions} total)</summary>
+          <ul>
+            {score.deductions.map((deduction) => (
+              <li key={deduction.findingId}>
+                -{deduction.points}: {deduction.title} ({deduction.category}, {deduction.severity})
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : (
+        <p>No findings deducted points in this scan.</p>
+      )}
     </section>
   );
 }
