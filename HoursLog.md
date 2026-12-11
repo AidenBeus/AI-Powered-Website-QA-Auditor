@@ -70,4 +70,4 @@ For a future version, I would add user accounts, where people can create an acco
 
 ### Reusability and future value
 
-Future students could use this project to scan their own websites. A lot of CS students have coded up their own websites, or will for a project. Having a simple way to do it would help students ensure their websites are high quality and professional. 
+Future students could use this project to scan their own websites. A lot of CS students have coded up their own websites, or will for a project. Having a simple way to run a scan would help students ensure their websites are high quality and professional. 
